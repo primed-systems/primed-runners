@@ -190,7 +190,7 @@ at build time from the toolset manifest and re-asserted against it
 Download the release assets, then verify the evidence tarball and its attestation:
 
 ```bash
-gh release download ubuntu-2404-v1.0.6 --repo primed-systems/hardened-runners
+gh release download ubuntu-2404-v1.0.6 --repo primed-systems/primed-runners
 cosign verify-blob --certificate-identity https://github.com/primed-systems/primed-hardened-runners/.github/workflows/release.yml@refs/heads/main --certificate-oidc-issuer https://token.actions.githubusercontent.com --bundle evidence-ubuntu-2404-1.0.6.sigstore.json evidence-ubuntu-2404-1.0.6.tar.gz
 cosign verify-blob-attestation --type custom --certificate-identity https://github.com/primed-systems/primed-hardened-runners/.github/workflows/release.yml@refs/heads/main --certificate-oidc-issuer https://token.actions.githubusercontent.com --bundle evidence-ubuntu-2404-1.0.6.attestation.sigstore.json evidence-ubuntu-2404-1.0.6.tar.gz
 ```
