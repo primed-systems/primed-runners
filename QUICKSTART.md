@@ -7,14 +7,17 @@
 Deploy the image, then register it as a **GitHub Actions self-hosted runner** or an **Azure DevOps
 self-hosted agent**. The deploy steps and the registration command are shared; the config says
 which platform.
+That describes Ubuntu, as do *Before you start* and *Two things about this image* below. On
+Windows Server 2025, registration is interactive: over RDP from a trusted address, with the token
+or PAT typed into the VM at a prompt ([Windows Server 2025](#windows-server-2025)).
 
 Applies to **Ubuntu 24.04 1.0.4 (build 0.0.46) and later**; where 1.0.3 and earlier differ, the
 text says so. The baked registration entrypoint
 `primed-register` (A6) first appeared in build 0.0.29, proven on both platforms
 through the entrypoint (release train 36335474372, GitHub certify run 36344758244); 0.0.27 and
 earlier predate it ([Step R0](#step-r0--check-the-image-carries-the-entrypoint) checks). The
-Windows Server 2025 image is not yet released, and its entrypoint is not built — see
-[Windows](#windows-server-2025) at the end.
+Windows Server 2025 image (1.0.0, build 0.0.50, and later) registers without `primed-register`:
+see [Windows Server 2025](#windows-server-2025) at the end.
 
 **Conventions in this document.** Commands are real and taken from the build, test and scan
 harnesses in our private build repository. Paths in backticks that start with `certification/`,
@@ -814,34 +817,168 @@ Rationale and the failure mode are in `docs/B3-DEVIATIONS.md` (`set_ufw_default_
 
 ## Windows Server 2025
 
-**Not yet available — but not because of its score.** The Windows image exists, is hardened, and
-**clears its launch floor**: it measures **ACPR 84.8%** (295 of 348 applicable controls) on the
-CIS Windows Server 2022 22H2 v3.0.0 L1 list — **"CIS L1, Member Server" scope**, a declared proxy
-until a WS2025 list ships — against a ratified **≥ 80%** floor (85% stretch). Source:
-`compliance/SCOREBOARD.md`, windows `0.0.36` row; the floor and the labelling rule are
-`docs/CONTRACT.md` §4.
+Applies to **Windows Server 2025 1.0.0 (build 0.0.50) and later**: Windows Server 2025 Datacenter
+(Generation 2, 200 GB OS disk), built from Microsoft's `actions/runner-images` with the toolset of
+GitHub's Windows Server 2025 image, with these differences. Left out: Visual Studio and its
+extensions, the Android SDK, Service Fabric, Web Platform Installer, Python 3.11 to 3.13, PyPy 3.9
+and 3.10, Ruby 3.2, Go 1.25, and .NET 8 and 9. Added: Terraform. As upstream, Defender Antivirus
+scanning and Windows Update are off; turn Defender on after you deploy if your policy requires it.
+On top, the image supports
+CIS Level 1 compliance posture: CIS L1, Member Server pass rate 84.5% (294 of 348), measured with
+HardeningKitty against the CIS Windows Server 2022 v3.0.0 Level 1 list as a proxy for Windows
+Server 2025, with 117 checks excluded by `compliance/windows-exclusion-register.json`
+(`compliance/SCOREBOARD.md`, windows `0.0.50` row; deviations in `docs/B3-DEVIATIONS.md`).
 
-**What holds it back is Defender and the registration entrypoint.** Defender real-time protection
-is an independent G3 gate — Windows cannot list with Defender off however high the score. The
-image itself is functionally proven on both platforms (0.0.36: Azure DevOps and GitHub legs
-green, Windows Docker and the GitHub AC7 decoy proven live), but it has no customer registration
-path until the entrypoint below ships. `docs/evidence/RELEASED.json`
-blesses only Windows `0.0.2` (2026-07-02). **Do not deploy this image yet.**
+### Deploy
 
-The Windows `primed-register` entrypoint is not built yet (it is being redesigned as its own
-change), so there is no Windows registration path in this guide. When it ships, four differences
-from the Ubuntu flow will apply:
+- **Administrator password: at least 14 characters, with complexity.** Azure accepts 12, but a 12
+  or 13 character password fails provisioning inside the VM. Five wrong passwords lock an account
+  for 15 minutes, the administrator included.
+- **Trusted Launch** is supported and recommended. Our tests use it with Secure Boot and vTPM, on
+  `Standard_D4ads_v7`, with no public IP and no inbound network security group rule.
+- **RDP (TCP 3389) is the only listening service the host firewall admits.** Keep 3389 closed at
+  the network security group, or open it only to addresses you trust. `az vm run-command invoke
+  --command-id RunPowerShellScript` needs no open port.
+- **No WinRM listener ships.** If your deployment asks Azure for a WinRM HTTPS listener, Azure
+  creates it.
+- **Windows Update is off**, as on GitHub's images: replace VMs with newer image versions.
 
-- `-Remove` may exit 8 (`PRIMED_REGISTER_STATE=reboot_required`) when the agent's profile hive is
-  still loaded; reboot, then run `-Remove` again.
-- `run-command` uses `--command-id RunPowerShellScript`, and parameters arrive as **`name=value`**
-  pairs rather than positionally — the split is at the **first** `=`, so a value containing `=`
-  (a SAS URL, for example) will be mangled.
-- Agent archives are staged at `C:\primed\agents\` with targets `C:\primed\gh-runner` and
-  `C:\primed\azdo-agent` (`packer/windows/scripts/build/Install-AgentPackages.ps1`).
-- **Deploy contract:** the image's account policy requires an administrator password of **at least
-  14 characters** with complexity. Azure's own API minimum is 12, so a 12–13 character password
-  will fail in-guest provisioning (`docs/B3-DEVIATIONS.md`, account-policy row).
+### Register
+
+Both agents are in the image as pinned, SHA-256-checked archives under `C:\primed\agents\`, listed
+in `agents.json` there; in 1.0.0, Azure Pipelines agent 5.282.0 (`vsts-agent-win-x64.zip`) and
+GitHub Actions runner 2.338.2 (`actions-runner-win-x64.zip`). The blocks below follow the release
+train's agent tests (`certification/sut/bootstrap-agent.ps1` and `bootstrap-gh-runner.ps1`, both
+passed on 0.0.50: `docs/evidence/windows/0.0.50/`). The agent runs as a Windows service under
+`primed-agent`, a local account that is not an administrator, and the credential reaches
+`config.cmd` through its environment, never its command line, where other processes could read
+it. Register one platform per VM: run one block, on a fresh VM, as the release tests do (both
+blocks create `primed-agent`, so a second block on the same VM fails). Run it in an elevated
+Windows PowerShell on the VM, over RDP from a trusted address, after setting the values at its
+top. `C:\primed\bin\primed-register.ps1` is also in the image, but it has had no live test on
+Windows and is not a supported way to register.
+
+> **UNVERIFIED:** both blocks below. They are adapted from the release tests, which download the
+> same archives (same SHA-256), take the credential from Key Vault and run through Run Command. On
+> 2026-12-11 each block ran as written on a fresh 0.0.50 VM through Run Command, with a dummy
+> credential in place of the prompt: the archive check, extraction, the `primed-agent` account (not
+> an administrator), the folder permission and `config.cmd`'s flags all worked, up to the sign-in,
+> which refused the dummy credential. A real registration, the service and the interactive RDP
+> logon (which `docs/B3-DEVIATIONS.md` records as unproven) have not been run. Confirmed by: one
+> registration per block, each on a VM from the released image, over RDP.
+
+#### Azure DevOps agent, as a service
+
+Create a PAT with only the **Agent Pools (Read & manage)** scope and a short expiry. It is used only
+to register: revoke it afterwards, and the agent keeps working with its own credential.
+
+```powershell
+& {
+  $Url = 'https://dev.azure.com/YOUR-ORG'
+  $Pool = 'YOUR-POOL'
+  $AgentName = $env:COMPUTERNAME
+  $ErrorActionPreference = 'Stop'
+  $pkg = (Get-Content C:\primed\agents\agents.json -Raw | ConvertFrom-Json) | Where-Object id -eq 'azure-pipelines-agent'
+  if ((Get-FileHash $pkg.archive_path -Algorithm SHA256).Hash -ne $pkg.sha256) { throw 'archive hash mismatch' }
+  Expand-Archive -Path $pkg.archive_path -DestinationPath $pkg.target_dir
+  $b = New-Object byte[] 16; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+  $svcPw = 'Aa1!' + (($b | ForEach-Object { $_.ToString('x2') }) -join '')   # random, never shown
+  $user = New-LocalUser -Name primed-agent -Password (ConvertTo-SecureString $svcPw -AsPlainText -Force) -PasswordNeverExpires -UserMayNotChangePassword
+  icacls $pkg.target_dir /grant ('*{0}:(OI)(CI)(M)' -f $user.SID.Value); if ($LASTEXITCODE) { throw 'icacls failed' }
+  $pat = Read-Host -AsSecureString 'Azure DevOps PAT'
+  Push-Location $pkg.target_dir
+  try {
+    # VSO_AGENT_IGNORE keeps these variables out of the capabilities the agent reports.
+    $env:VSO_AGENT_IGNORE = 'VSTS_AGENT_INPUT_TOKEN,VSTS_AGENT_INPUT_WINDOWSLOGONACCOUNT,VSTS_AGENT_INPUT_WINDOWSLOGONPASSWORD'
+    $env:VSTS_AGENT_INPUT_TOKEN = [pscredential]::new('pat', $pat).GetNetworkCredential().Password
+    $env:VSTS_AGENT_INPUT_WINDOWSLOGONACCOUNT = '.\primed-agent'
+    $env:VSTS_AGENT_INPUT_WINDOWSLOGONPASSWORD = $svcPw
+    .\config.cmd --unattended --url $Url --auth pat --pool $Pool --agent $AgentName --runAsService
+    if ($LASTEXITCODE) { throw "config.cmd exited $LASTEXITCODE" }
+  } finally {
+    Remove-Item Env:\VSTS_AGENT_INPUT_TOKEN, Env:\VSTS_AGENT_INPUT_WINDOWSLOGONACCOUNT, Env:\VSTS_AGENT_INPUT_WINDOWSLOGONPASSWORD, Env:\VSO_AGENT_IGNORE -ErrorAction SilentlyContinue
+    Pop-Location
+  }
+}
+```
+
+#### GitHub Actions runner, as a service
+
+Create a registration token under the repository's or organization's **Settings → Actions →
+Runners** (**New self-hosted runner**). It expires after one hour.
+
+```powershell
+& {
+  $Url = 'https://github.com/YOUR-OWNER/YOUR-REPO'   # or https://github.com/YOUR-ORG
+  $RunnerName = $env:COMPUTERNAME
+  $Labels = 'YOUR-LABEL'   # comma-separated labels of your own
+  $ErrorActionPreference = 'Stop'
+  $pkg = (Get-Content C:\primed\agents\agents.json -Raw | ConvertFrom-Json) | Where-Object id -eq 'actions-runner'
+  if ((Get-FileHash $pkg.archive_path -Algorithm SHA256).Hash -ne $pkg.sha256) { throw 'archive hash mismatch' }
+  Expand-Archive -Path $pkg.archive_path -DestinationPath $pkg.target_dir
+  $b = New-Object byte[] 16; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+  $svcPw = 'Aa1!' + (($b | ForEach-Object { $_.ToString('x2') }) -join '')   # random, never shown
+  $user = New-LocalUser -Name primed-agent -Password (ConvertTo-SecureString $svcPw -AsPlainText -Force) -PasswordNeverExpires -UserMayNotChangePassword
+  icacls $pkg.target_dir /grant ('*{0}:(OI)(CI)(M)' -f $user.SID.Value); if ($LASTEXITCODE) { throw 'icacls failed' }
+  $tok = Read-Host -AsSecureString 'GitHub registration token'
+  Push-Location $pkg.target_dir
+  try {
+    $env:ACTIONS_RUNNER_INPUT_TOKEN = [pscredential]::new('token', $tok).GetNetworkCredential().Password
+    $env:ACTIONS_RUNNER_INPUT_WINDOWSLOGONACCOUNT = '.\primed-agent'
+    $env:ACTIONS_RUNNER_INPUT_WINDOWSLOGONPASSWORD = $svcPw
+    .\config.cmd --unattended --url $Url --name $RunnerName --labels $Labels --ephemeral --disableupdate --runasservice
+    if ($LASTEXITCODE) { throw "config.cmd exited $LASTEXITCODE" }
+  } finally {
+    Remove-Item Env:\ACTIONS_RUNNER_INPUT_TOKEN, Env:\ACTIONS_RUNNER_INPUT_WINDOWSLOGONACCOUNT, Env:\ACTIONS_RUNNER_INPUT_WINDOWSLOGONPASSWORD -ErrorAction SilentlyContinue
+    Pop-Location
+  }
+}
+```
+
+`--ephemeral` gives the runner one job, after which GitHub removes it: delete the VM
+and deploy a fresh one for the next job, as GitHub advises for jobs you do not trust. Without
+`--ephemeral` the runner stays for more jobs; our tests do not cover that on Windows.
+`--disableupdate` keeps the runner at the image's version, and GitHub stops sending jobs to a
+runner left too far behind ([Update policy](#update-policy)): redeploy from newer image versions.
+
+#### Azure DevOps scale-set agent pool (not yet tested by us)
+
+Microsoft's [scale-set agents](https://learn.microsoft.com/en-us/azure/devops/pipelines/agents/scale-set-agents)
+accept "any Linux or Windows image - either from Azure Marketplace or your own custom image", and
+Azure Pipelines installs its own agent on each VM it provisions, so you register nothing yourself.
+We have not tested this route on Windows. The closest evidence is the Managed DevOps Pools test
+below, where Azure DevOps also installed its own agent.
+
+#### Managed DevOps Pools
+
+On 2026-12-11 a Managed DevOps Pool ran build 0.0.48 from our own Compute Gallery, built from a
+free base image (Azure DevOps runs 747 and 748). Azure DevOps installed its own agent (5.282.0) and
+ran the job as the pool's account `<vm>\AzDevOps`; git, .NET, Node, Python, the Azure CLI, Pulumi
+and the Docker engine all ran, with no change to the image. It needed **Compute Gallery Image
+Reader** on the image for the `DevOpsInfrastructure` service principal, the image version
+replicated to the pool's region (else `SharedGalleryImageNotInRegion`), and Managed DevOps Pools
+core quota for the VM family, which is 0 in some regions.
+
+**A buyer of the paid Marketplace offer cannot use Managed DevOps Pools with it.** Microsoft:
+"Managed DevOps Pools doesn't support Azure Compute Gallery images that you create by using a paid
+base image", and its marketplace option is "a curated set of Microsoft-published marketplace VM
+images" ([Configure images](https://learn.microsoft.com/en-us/azure/devops/managed-devops-pools/configure-images)).
+
+### Deregister
+
+Remove the agent on the platform's side, then delete the VM. Azure DevOps: **Organization settings
+→ Agent pools → your pool → Agents → the agent → Delete**. GitHub: the runner's entry under
+**Settings → Actions → Runners**, or the API call in [Step R8](#step-r8--deregister); an
+`--ephemeral` runner removes itself after its job. Do not run `config.cmd remove` with a PAT or
+token on a VM that has run jobs: `primed-agent` can modify the agent's folder, so a job could have
+replaced the program that would receive the credential.
+
+### Also applies to Windows
+
+- [Docker jobs](#docker-jobs): Windows containers with process isolation and `ltsc2025` base
+  images. Jobs that use Docker need `primed-agent` in `docker-users` (administrator-equivalent).
+- [Update policy](#update-policy): GitHub's deadline for runners with updates disabled.
+- Evidence per Windows build: `docs/evidence/windows/<version>/`.
 
 ---
 
