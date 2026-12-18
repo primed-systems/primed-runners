@@ -1,8 +1,12 @@
 # Customer quickstart — deploy a Primed Hardened Runner
 
-> **Draft.** The Marketplace offer is in Microsoft's review and is not live yet. The deploy
-> commands below have not been run against the published offer. This notice is removed when
-> they have.
+> **Live on Azure Marketplace:** the runner on
+> [Ubuntu 24.04 and 26.04 LTS](https://marketplace.microsoft.com/en-us/product/primed-systems.hardened-runners)
+> and the runner on
+> [Windows Server 2025](https://marketplace.microsoft.com/en-us/product/primed-systems.primed-hardened-runner-win25).
+> The deploy commands below are for the Ubuntu 24.04 plan (`ubuntu-2404`); the Ubuntu 26.04 plan
+> is not covered yet. They have not yet been run against the published offers. This notice is
+> removed when they have.
 
 Deploy the image, then register it as a **GitHub Actions self-hosted runner** or an **Azure DevOps
 self-hosted agent**. The deploy steps and the registration command are shared; the config says
@@ -57,8 +61,8 @@ You need:
 
 ## Step 1 — Get access to the image
 
-The image is sold on the Azure Marketplace as **Hardened Self-Hosted GitHub Actions Runner & Azure
-DevOps Agent**, publisher Primed Systems. Its identifiers:
+The image is sold on the Azure Marketplace as **Primed Hardened Ubuntu 24.04 and 26.04 CI/CD
+Runner for GitHub Actions and Azure DevOps**, publisher Primed Systems. Its identifiers:
 
 | | |
 |---|---|
@@ -992,6 +996,7 @@ replaced the program that would receive the credential.
 | Network posture summary | `README.md` |
 | What is and is not claimed | `docs/marketplace-listing.md` |
 
-**Compliance note.** This image **supports CIS Level 1 compliance posture**, assessed with
-OpenSCAP. It is not CIS certified, and deploying it does not make your environment compliant with
-any standard. See the disclaimer in `docs/marketplace-listing.md`.
+**Compliance note.** The Ubuntu 24.04 image **supports CIS Level 1 compliance posture**, assessed
+with OpenSCAP; the Windows Server 2025 image's measurement is in
+[its section](#windows-server-2025). No image is CIS certified, and deploying one does not make
+your environment compliant with any standard. See the disclaimer in `docs/marketplace-listing.md`.

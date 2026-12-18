@@ -1,8 +1,11 @@
 # Copy-and-paste examples: one runner VM with Terraform or Bicep
 
-> **Draft.** The Marketplace offer is in Microsoft's review and is not live yet. The deploy
-> commands below have not been run against the published offer. This notice is removed when
-> they have.
+> **Live on Azure Marketplace:** the runner on
+> [Ubuntu 24.04 and 26.04 LTS](https://marketplace.microsoft.com/en-us/product/primed-systems.hardened-runners)
+> and the runner on
+> [Windows Server 2025](https://marketplace.microsoft.com/en-us/product/primed-systems.primed-hardened-runner-win25).
+> The templates and commands below deploy the Ubuntu 24.04 plan (`ubuntu-2404`) and have not yet
+> been deployed from the published offers. This notice is removed when they have.
 
 Both examples create what [the quickstart](../docs/QUICKSTART.md) creates by hand: a VM from the
 Primed Hardened Runner image (Trusted Launch, no public IP, no inbound rule), a managed identity
