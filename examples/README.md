@@ -1,8 +1,7 @@
 # Copy-and-paste examples: one runner VM with Terraform or Bicep
 
-> **Draft.** The Marketplace offer is in Microsoft's review and is not live yet. The deploy
-> commands below have not been run against the published offer. This notice is removed when
-> they have.
+> The Marketplace offers are live. The deploy commands below have not been run against the
+> published offers yet. This notice is removed when they have.
 
 Both examples create what [the quickstart](../docs/QUICKSTART.md) creates by hand: a VM from the
 Primed Hardened Runner image (Trusted Launch, no public IP, no inbound rule), a managed identity
