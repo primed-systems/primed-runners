@@ -1,14 +1,14 @@
 # Hardened GitHub Actions Runner & Azure DevOps Agent
 
-> **Draft.** The Marketplace offer is in Microsoft's review and is not live yet. The deploy
-> commands below have not been run against the published offer. This notice is removed when
-> they have.
+> The Marketplace offers are live. The deploy commands below have not been run against the
+> published offers yet. This notice is removed when they have.
 
 Documentation and release evidence for the Primed Systems hardened runner image, sold on the
 Azure Marketplace.
 
 - **[QUICKSTART.md](QUICKSTART.md)**: deploy a VM from the image and register it as a GitHub
   Actions self-hosted runner or an Azure DevOps agent.
+- **[AKS.md](AKS.md)**: run Azure Pipelines agents in your own AKS cluster. Not on sale yet.
 - **[examples/](examples/)**: Terraform and Bicep templates that deploy and register a runner.
 - **[Releases](../../releases)**: for each image release, the signed evidence bundle: the
   benchmark scan result, the list of operating-system packages, the register of known failures,

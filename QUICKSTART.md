@@ -1,8 +1,7 @@
 # Customer quickstart — deploy a Primed Hardened Runner
 
-> **Draft.** The Marketplace offer is in Microsoft's review and is not live yet. The deploy
-> commands below have not been run against the published offer. This notice is removed when
-> they have.
+> The Marketplace offers are live. The deploy commands below have not been run against the
+> published offers yet. This notice is removed when they have.
 
 Deploy the image, then register it as a **GitHub Actions self-hosted runner** or an **Azure DevOps
 self-hosted agent**. The deploy steps and the registration command are shared; the config says
