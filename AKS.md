@@ -71,13 +71,26 @@ You pay per CPU core that the running agents request, for each hour. Each agent 
 
 ## What is in the image
 
-Built and tested on Azure Kubernetes Service. Ubuntu 24.04 with Python 3.12 (pip, venv, pipx, uv), Java 17, Node 24 with npm, PowerShell, Terraform,
+Built and tested on Azure Kubernetes Service. Ubuntu 24.04 with Python 3.12 (pip, venv, pipx), Java 17, Node 24, PowerShell, Terraform,
 Bicep, Azure CLI with the Azure DevOps extension, AzCopy, kubectl, Helm, Kustomize, kubelogin, GitHub
 CLI, Git with Git LFS, jq, yq, ShellCheck and common Linux tools.
 
 It has no Docker daemon, no C, C++ or Rust compiler, no .NET SDK, Go, Maven or Gradle, and no Azure
 PowerShell (Az) modules. Jobs do not have root, so they can add only tools that install without it. The
 agents do not run GitHub Actions jobs.
+
+### Add npm or uv to a job
+
+npm, npx and uv are not in the image. Add the step you need at the start of the job. Both need internet
+access, and what they install lasts for that job only.
+
+```yaml
+steps:
+- task: UseNode@1        # node, npm and npx, from nodejs.org
+  inputs:
+    version: '24.x'
+- bash: pip install uv   # uv and uvx, from PyPI
+```
 
 ## Security
 
